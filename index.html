@@ -131,10 +131,13 @@ html[data-theme=light]{color-scheme:light;--bg:#f4f7fb;--panel:#fff;--panel2:#e8
  const formulas={saddle:'z = (x² − y²) / 2',paraboloid:'z = (x² + y²) / 3 − 0.75',wave:'z = sin(x) · cos(y)',torus:'((R + r cos v) cos u, (R + r cos v) sin u, r sin v)'};
  function updateLabel(id){$(id+'-label').textContent=$(id).value+'°'}
  function renderSurface(){const type=$('surface-type').value,yaw=angle('surface-yaw'),pitch=angle('surface-pitch');backdrop(ssvg,'Projected '+type+' surface');$('surface-formula').textContent=formulas[type];updateLabel('surface-yaw');updateLabel('surface-pitch');
-  const axis=[['x',[1.95,0,0]],['y',[0,1.95,0]],['z',[0,0,1.95]]],origin=project3([0,0,0],yaw,pitch,67);
-  axis.forEach(([label,point])=>{const p=project3(point,yaw,pitch,67);segment(ssvg,origin,p,'var(--muted)',1,.75);ssvg.append(create('text',{x:p.x+4,y:p.y-4,class:'axis-label'},label))});
+  const axis=[['x',[1.95,0,0]],['y',[0,1.95,0]],['z',[0,0,1.95]]].map(([label,point])=>[label,project3(point,yaw,pitch,67)]),origin=project3([0,0,0],yaw,pitch,67);
   const curves=[];for(let direction=0;direction<2;direction++)for(let j=0;j<=16;j++){const q=-1+2*j/16,points=[];for(let i=0;i<=46;i++){const t=-1+2*i/46;points.push(project3(surfaceFn(type,direction===0?q:t,direction===0?t:q),yaw,pitch,67))}curves.push({depth:points.reduce((v,x)=>v+x.depth,0)/points.length,points,direction})}
-  curves.sort((a,b)=>b.depth-a.depth).forEach(l=>ssvg.append(create('polyline',{fill:'none',points:l.points.map(p=>p.x.toFixed(2)+','+p.y.toFixed(2)).join(' '),stroke:l.direction?'var(--accent2)':'var(--accent)','stroke-width':1.45,opacity:'.72','stroke-linejoin':'round','stroke-linecap':'round',class:'surface-grid'})));
+  const projected=[origin,...axis.map(([,point])=>point),...curves.flatMap(l=>l.points)];
+  const maxX=Math.max(1,...projected.map(p=>Math.abs(p.x-225))),maxY=Math.max(1,...projected.map(p=>Math.abs(p.y-165)));
+  const fit=Math.min(1,201/maxX,142/maxY),frame=p=>({...p,x:225+(p.x-225)*fit,y:165+(p.y-165)*fit});
+  axis.forEach(([label,point])=>{const p=frame(point);segment(ssvg,frame(origin),p,'var(--muted)',1,.75);ssvg.append(create('text',{x:p.x+4,y:p.y-4,class:'axis-label'},label))});
+  curves.sort((a,b)=>b.depth-a.depth).forEach(l=>ssvg.append(create('polyline',{fill:'none',points:l.points.map(frame).map(p=>p.x.toFixed(2)+','+p.y.toFixed(2)).join(' '),stroke:l.direction?'var(--accent2)':'var(--accent)','stroke-width':1.45,opacity:'.72','stroke-linejoin':'round','stroke-linecap':'round',class:'surface-grid'})));
  }
  const verts=Array.from({length:16},(_,i)=>[0,1,2,3].map(j=>(i>>j)&1?1:-1));
  const hyperEdges=[];for(let i=0;i<16;i++)for(let axis=0;axis<4;axis++){const j=i^(1<<axis);if(i<j)hyperEdges.push({i,j,axis})}
